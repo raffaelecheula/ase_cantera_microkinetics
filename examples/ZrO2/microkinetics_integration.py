@@ -24,7 +24,7 @@ from ase_cantera_microkinetics.dataframes import (
 def main():
 
     # Set the name of the structure to investigate.
-    structure = "Ga"
+    structure = "Zn"
     
     # Set temperature and pressure of the simulation.
     temperature_celsius = 300. # [C]
@@ -51,9 +51,9 @@ def main():
     # Set the catalyst parameters.
     cat_mass = 0.10 * units.gram # [kg]
     cat_mol_weight = 123.22 * units.gram / units.mole # [kg/kmol]
-    cat_density = 6.10 * units.gram / units.centimeter**3 # [kg/m^3]
-    cat_site_density = 2 * 1.41e-9 * units.mole / units.centimeter**2 # [kmol/m^2]
-    area_spec = 42 * units.meter**2 / units.gram # [m^2/kg]
+    cat_density = 6.10 * units.gram / units.centimeter ** 3 # [kg/m^3]
+    cat_site_density = 2 * 1.41e-9 * units.mole / units.centimeter ** 2 # [kmol/m^2]
+    area_spec = 42 * units.meter ** 2 / units.gram # [m^2/kg]
 
     # Calculate catalyst dispersion.
     cat_dispersion = area_spec * cat_site_density * cat_mol_weight
@@ -67,7 +67,7 @@ def main():
     diameter = 1.00 * units.millimeter # [m]
 
     # Calculate reactor volume and gas velocity.
-    cross_section = np.pi * (diameter**2) / 4. # [m^2]
+    cross_section = np.pi * (diameter ** 2) / 4 # [m^2]
     reactor_volume = cross_section * reactor_length # [m^3]
     gas_velocity = vol_flow_rate / cross_section # [m/s]
 

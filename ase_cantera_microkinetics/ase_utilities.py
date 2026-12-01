@@ -59,7 +59,7 @@ def write_atoms_list_to_db(
 def get_e_form_from_ase_atoms(
     atoms_ads_list: list,
     atoms_ts_list: list,
-    free_site: str,
+    free_sites: list,
     yaml_file: str = None,
     names_ads_list: list = [],
     names_ts_list: list = [],
@@ -67,25 +67,17 @@ def get_e_form_from_ase_atoms(
     e_index: int = None,
     species_key: str = "species_cantera",
     e_form_missing: float = 2.,
-):
+    verbose: bool = True,
+) -> dict:
     """
     Get formation energies from ASE Atoms list.
     """
     # Read the reaction mechanism.
     if yaml_file is not None:
-        with open(yaml_file, "r") as fileobj:
-            mechanism = yaml.safe_load(fileobj)
-        # Get names lists.
-        names_ads_list = [
-            species["name"] for species in mechanism["species-adsorbates"]
-        ]
-        names_ts_list = [
-            species["name"] for species in mechanism["species-reactions"]
-            if not species["thermo"].get("sticking", False)
-        ]
+        names_ads_list, names_ts_list = get_names_list_from_yaml(yaml_file=yaml_file)
     # Get formation energies.
-    e_form_dict = {free_site: 0.}
-    for species_name in [name for name in names_ads_list if name != free_site]:
+    e_form_dict = {site: 0. for site in free_sites}
+    for species_name in [name for name in names_ads_list if name not in free_sites]:
         atoms_list = [
             atoms for atoms in atoms_ads_list
             if atoms.info[species_key] == species_name
@@ -98,7 +90,8 @@ def get_e_form_from_ase_atoms(
         if len(e_form_list) > 0:
             e_form_dict[species_name] = np.min(e_form_list)
         else:
-            print(f"Missing: {species_name}")
+            if verbose is True:
+                print(f"Missing: {species_name}")
             e_form_dict[species_name] = e_form_missing
     for species_name in names_ts_list:
         atoms_list = [
@@ -113,10 +106,30 @@ def get_e_form_from_ase_atoms(
         if len(e_form_list) > 0:
             e_form_dict[species_name] = np.min(e_form_list)
         else:
-            print(f"Missing: {species_name}")
+            if verbose is True:
+                print(f"Missing: {species_name}")
             e_form_dict[species_name] = e_form_missing
     # Return formation energies.
     return e_form_dict
+
+# -------------------------------------------------------------------------------------
+# GET NAMES LIST FROM YAML
+# -------------------------------------------------------------------------------------
+
+def get_names_list_from_yaml(
+    yaml_file: str = "mechanism.yaml",
+    exclude_sticking: bool = True,
+) -> list:
+    with open(yaml_file, "r") as fileobj:
+        mechanism = yaml.safe_load(fileobj)
+    # Get names lists.
+    names_ads_list = [species["name"] for species in mechanism["species-adsorbates"]]
+    names_ts_list = [
+        species["name"] for species in mechanism["species-reactions"]
+        if not species["thermo"].get("sticking", False) or not exclude_sticking
+    ]
+    # Return names lists.
+    return names_ads_list, names_ts_list
 
 # -------------------------------------------------------------------------------------
 # GET SPECIES FROM YAML NASA7
@@ -156,6 +169,7 @@ def get_mechanism_from_yaml(
     e_form_dict: dict = None,
     site_density: float = 1e-8,
     temperature: float = 298.15,
+    pressure: float = 1 * units.atm,
     units_energy: float = units.eV / units.molecule,
 ):
     """
@@ -219,10 +233,15 @@ def get_mechanism_from_yaml(
         kinetics="surface",
         adjacent=[gas],
     )
+    # Set initial conditions.
+    gas.TP = temperature, pressure
+    cat.TP = temperature, pressure
     cat.site_density = site_density
+    cat_ts.TP = temperature, pressure
     cat_ts.site_density = site_density
-    # Get reactions from transition states.
+    # Add reactions from transition states.
     reactions_from_cat_ts(gas=gas, cat=cat, cat_ts=cat_ts)
+    # Return the gas and catalyst phases.
     return gas, cat, cat_ts
 
 # -------------------------------------------------------------------------------------

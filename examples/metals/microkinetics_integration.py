@@ -30,7 +30,7 @@ def main():
     # Parameters.
     ensemble = True
     calculate_DRC = True
-    deltae_TS_from_ads = True
+    deltae_TS_from_ads = False
     use_coeffs_BEP = False
     surface_name = "Rh100"
     e_form_zero_yaml = f"e_form_zero_{surface_name}.yaml"

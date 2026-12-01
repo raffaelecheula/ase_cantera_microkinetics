@@ -165,7 +165,7 @@ def ase_thermo_to_NASA_coeffs(
     t_low: float = 200,
     t_max: float = 1000,
     coeffs_ref: np.ndarray = None,
-    subtract_ZPE = True,
+    subtract_ZPE: bool = True,
     print_coeffs: bool = False,
     name: str = None,
     fileobj: object = None,

@@ -538,7 +538,7 @@ def reaction_path_analysis(
     """
     Calculate the reaction path analysis of a Cantera Interface object.
     """
-    RPA_text = ""
+    rpa_text = ""
     names_dict = {}
     r_net_dict = {}
     r_for_dict = {}
@@ -546,6 +546,7 @@ def reaction_path_analysis(
     phi_r_dict = {}
     num_r_dict = {}
     signs_dict = {}
+    rpa_dict = {}
     # Get the rates dictionary of the gas phase.
     for ii in range(gas.n_reactions):
         react = gas.reaction(ii)
@@ -565,7 +566,7 @@ def reaction_path_analysis(
         r_net_dict[react] = r_net
         r_for_dict[react] = r_for
         r_rev_dict[react] = r_rev
-        phi_r_dict[react] = r_for/(r_for+r_rev+1e-50)
+        phi_r_dict[react] = r_for / (r_for + r_rev + 1e-50)
     # Get the rates dictionary of the surface phase.
     for ii in range(cat.n_reactions):
         react = cat.reaction(ii)
@@ -594,9 +595,10 @@ def reaction_path_analysis(
         rates_dict[spec] = {}
     for react in r_net_dict:
         for spec in react.reactants:
-            rates_dict[spec][react] = -react.reactants[spec] * r_net_dict[react]
+            rates_dict[spec][react] = - react.reactants[spec] * r_net_dict[react]
         for spec in react.products:
-            rates_dict[spec][react] = +react.products[spec] * r_net_dict[react]
+            rates_dict[spec][react] = + react.products[spec] * r_net_dict[react]
+    # Get the RPA data and text.
     for spec in rates_dict:
         prod_sum = sum([
             rates_dict[spec][react] for react in rates_dict[spec]
@@ -606,48 +608,63 @@ def reaction_path_analysis(
             rates_dict[spec][react] for react in rates_dict[spec]
             if rates_dict[spec][react] < 0.
         ])
-        RPA_block = "\n" + "-" * 140 + "\n"
-        RPA_block += spec.ljust(72 + 3 + 6)
-        RPA_block += "r_net".ljust(11 + 3)
-        RPA_block += "r_perc".ljust(7 + 3)
-        RPA_block += "phi".ljust(6 + 3)
-        RPA_block += "r_for".ljust(11 + 3)
-        RPA_block += "r_rev".ljust(11 + 3)
-        RPA_block += "\n" + "-" * 140 + "\n"
-        # Get reaction path analysis text.
+        rpa_block = "\n" + "-" * 140 + "\n"
+        rpa_block += spec.ljust(72 + 3 + 6)
+        rpa_block += "R_net".ljust(11 + 3)
+        rpa_block += "R_perc".ljust(7 + 3)
+        rpa_block += "R_for".ljust(11 + 3)
+        rpa_block += "R_rev".ljust(11 + 3)
+        rpa_block += "phi".ljust(6 + 3)
+        rpa_block += "\n" + "-" * 140 + "\n"
+        rpa_dict[spec] = {}
+        # Get RPA data and text for each species.
         for react in sorted(
             rates_dict[spec], key = lambda react: rates_dict[spec][react]
         ):
-            # Calculate the percentage of the reaction rate.
+            # Calculate percentage reaction rate.
             if rates_dict[spec][react] >= 0.:
-                prod_perc = rates_dict[spec][react] / (prod_sum+1e-50) * 100
+                prod_perc = + rates_dict[spec][react] / (prod_sum + 1e-50) * 100
             else:
-                prod_perc = -rates_dict[spec][react] / (cons_sum+1e-50) * 100
-            # Get reaction path analysis text for relevant reactions.
+                prod_perc = - rates_dict[spec][react] / (cons_sum + 1e-50) * 100
+            # Get RPA data for relevant reactions.
             if abs(prod_perc) > perc_thold:
-                num_r = num_r_dict[react] * signs_dict[react]
-                name_r = names_dict[react]
+                name_orig = names_dict[react]
+                name_sign = names_dict[react]
                 if signs_dict[react] == -1:
-                    if " <=> " in name_r:
-                        name_r = " <=> ".join(reversed(name_r.split(" <=> ")))
-                    elif " => " in name_r:
-                        name_r = " <= ".join(reversed(name_r.split(" => ")))
-                    elif " = " in name_r:
-                        name_r = " = ".join(reversed(name_r.split(" = ")))
-                RPA_block += f" {num_r:+4d} "
-                RPA_block += f"{name_r:72s}   "
-                RPA_block += f"{rates_dict[spec][react]:+11.4e}   "
-                RPA_block += f"{prod_perc:+7.2f}   "
-                RPA_block += f"{phi_r_dict[react]:6.4f}   "
-                RPA_block += f"{r_for_dict[react]:+11.4e}   "
-                RPA_block += f"{r_rev_dict[react]:+11.4e}"
-                RPA_block += "\n"
-        RPA_text += RPA_block
-    # Write the reaction path analysis to a file.
+                    if " <=> " in name_sign:
+                        name_sign = " <=> ".join(reversed(name_sign.split(" <=> ")))
+                    elif " => " in name_sign:
+                        name_sign = " <= ".join(reversed(name_sign.split(" => ")))
+                    elif " = " in name_sign:
+                        name_sign = " = ".join(reversed(name_sign.split(" = ")))
+                num_sign = num_r_dict[react] * signs_dict[react]
+                # RPA data.
+                rpa_dict[spec][name_orig] = {
+                    "sign": signs_dict[react],
+                    "num": num_sign,
+                    "name": name_sign,
+                    "rate_net": rates_dict[spec][react],
+                    "rate_for": r_for_dict[react],
+                    "rate_rev": r_rev_dict[react],
+                    "prod_perc": prod_perc,
+                    "phi": phi_r_dict[react],
+                }
+                # RPA text.
+                rpa_block += f" {num_sign:+4d} "
+                rpa_block += f"{name_sign:72s}   "
+                rpa_block += f"{rates_dict[spec][react]:+11.4e}   "
+                rpa_block += f"{prod_perc:+7.2f}   "
+                rpa_block += f"{r_for_dict[react]:+11.4e}   "
+                rpa_block += f"{r_rev_dict[react]:+11.4e}   "
+                rpa_block += f"{phi_r_dict[react]:6.4f}"
+                rpa_block += "\n"
+        rpa_text += rpa_block
+    # Write RPA text to a file.
     if filename is not None:
         with open(filename, mode) as fileobj:
-            fileobj.write(RPA_text)
-    return RPA_text
+            fileobj.write(rpa_text)
+    # Return RPA data.
+    return rpa_dict
 
 # -------------------------------------------------------------------------------------
 # GET NONEQUILIBRIUM RATIO
